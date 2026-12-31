@@ -12,7 +12,7 @@ The first app scaffold should remain a single Android application module. Keep p
 | --- | --- | --- |
 | Presentation | Spatial dashboard, prompt input, lesson panels, progress, errors, controls | SpatialUI composables inside the SDK-generated container and `PicoTheme` |
 | Application logic | ViewModels, `StateFlow`, prompt orchestration, session and selection state | Lifecycle-aware ViewModels and coroutine use cases |
-| AI intelligence | Provider abstraction, prompt processing, structured scene planning, explanations | `AiGateway`, mock implementation first, explicit timeout and error result types |
+| AI intelligence | Provider abstraction, prompt processing, structured scene planning, explanations | Provider-independent `ScenePlanner`, offline implementation first, explicit timeout and error result types for remote providers |
 | Spatial engine | Scene assembly, entity registry, transforms, selection, transitions, cleanup | Adapter over public APIs from the project-selected PICO Spatial SDK |
 | Learning engine | Objectives, lesson steps, explanations, progression, offline lessons | Domain models and curated fallback lessons independent of rendering |
 | Data and infrastructure | Scene definitions, preferences, persistence, SDK and network integration, logging | Repository interfaces with local/mock implementations initially |
@@ -22,7 +22,7 @@ Dependencies point inward: UI depends on application/domain interfaces; AI, pers
 ## Prompt-to-scene flow
 
 ```text
-Prompt UI -> PromptProcessor -> AiGateway / offline planner
+Prompt UI -> PromptProcessor -> ScenePlanner (remote / offline)
           -> JSON decode -> SceneValidator -> ValidatedScene
           -> LearningSession -> SpatialSceneRenderer -> selectable lesson
 ```
@@ -39,19 +39,15 @@ The AI never returns Kotlin, scripts, shaders, class names, resource URIs, or ar
 
 ## Scene specification contract (v1)
 
-The schema is an application contract, not an SDK contract. Store it in typed Kotlin serialization models and document the JSON shape alongside the implementation. Proposed fields:
+The schema is an application contract, not an SDK contract. `domain/scene/SceneSpec.kt` defines typed Kotlin data models; `SceneValidator` rejects unsupported versions, malformed or duplicate IDs, unallowlisted entity/relationship kinds, invalid references, non-finite or out-of-range coordinates/scales, and oversized collections or text. Positions are expressed in meters; scale is dimensionless. Entity kinds map only to app-owned shapes, never SDK class names or resource paths.
 
-- `schemaVersion`: required integer, initially `1`.
-- `id`: stable scene identifier, 1–80 characters, `[a-z0-9_]+`.
-- `title`, `subject`: bounded plain text.
-- `entities`: bounded list of entities with unique IDs, supported type, finite 3D position, and optional bounded label/description.
-- Optional lesson objectives and steps reference known entity IDs only.
+The current `CuratedOfflineScenePlanner` accepts a bounded prompt and maps a small set of neural-network terms to a deterministic starter scene. It is not a live AI provider and does not support arbitrary prompt generation. There is not yet a JSON decoder, prompt UI connection, or renderer adapter for `ValidatedScene`; the existing Neural Network Explorer still renders its curated `NeuralLesson` directly. These are remaining implementation steps, not completed capabilities.
 
-The validator must reject unknown entity types, duplicate or malformed IDs, non-finite/out-of-range positions and dimensions, excessive entity count, oversized text, invalid references, malformed JSON, and unsupported versions. Limits should be constants with boundary tests; begin conservatively and revise only with a measured product need. Keep positional units explicit in the contract and convert only at the SDK adapter boundary.
+Keep validation bounds centralized and add boundary tests when verification work is authorized. External JSON must be size-bounded before decoding, decoded into these typed models, and validated before it reaches the renderer. Keep positional units explicit in the contract and convert only at the SDK adapter boundary.
 
 ## AI and privacy boundary
 
-`AiGateway` exposes a provider-independent suspend API returning typed success/failure. `MockAiGateway` and curated offline lessons make the first app useful without network access. A future remote implementation uses an authenticated backend proxy for privileged keys, request timeouts, bounded retries, cancellation, and user-visible fallback. No API credential belongs in the APK or repository. Avoid sending account identifiers or unnecessary learner data with prompts.
+`ScenePlanner` exposes a provider-independent suspend API returning typed success/rejection. `CuratedOfflineScenePlanner` and curated lessons provide a deterministic no-network path; they do not claim live or general-purpose AI generation. A future remote implementation uses an authenticated backend proxy for privileged keys, request timeouts, bounded retries, cancellation, and user-visible fallback. No API credential belongs in the APK or repository. Avoid sending account identifiers or unnecessary learner data with prompts.
 
 ## PICO integration decisions
 

@@ -12,6 +12,13 @@ The PICO CLI generated the Planar project in this repository using application I
 
 Do not manually reconstruct a template when PICO CLI or the official template is unavailable. Report the blocker and retain the docs in this repository.
 
+## Current implementation snapshot (2026-12-31)
+
+- The source contains a SpatialUI dashboard and a code-owned introductory Neural Network Explorer. The neural lesson model has eight nodes across three layers and fifteen connections. Their runtime behavior has not been verified on a compatible PICO runtime.
+- The pure-Kotlin scene contract, validation boundary, and deterministic offline neural-scene planner are present under `app/src/main/java/com/holoforge/ai/domain/scene/`.
+- The offline planner is not connected to a prompt UI, JSON decoder, remote AI provider, or generic spatial renderer. Do not describe those integrations as implemented.
+- The latest reported successful build and three passing unit tests predate the scene-domain additions. Those additions have not been compiled or tested. Emulator startup and all spatial interactions remain unverified on this host.
+
 ## Repository conventions
 
 - Kotlin is the primary application language.
