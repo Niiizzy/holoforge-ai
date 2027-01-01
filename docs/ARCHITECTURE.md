@@ -22,18 +22,18 @@ Dependencies point inward: UI depends on application/domain interfaces; AI, pers
 ## Prompt-to-scene flow
 
 ```text
-Prompt UI -> PromptProcessor -> ScenePlanner (remote / offline)
-          -> JSON decode -> SceneValidator -> ValidatedScene
-          -> LearningSession -> SpatialSceneRenderer -> selectable lesson
+Prompt UI -> CuratedOfflineScenePlanner -> SceneValidator -> ValidatedScene
+          -> NeuralLesson adapter -> existing NeuralExplorer / SpatialView
 ```
 
-1. Normalize and bound the learner prompt.
-2. Request a versioned JSON plan through `AiGateway` with a timeout.
-3. Decode into typed models; reject malformed JSON and unsupported schema versions.
-4. Validate IDs, entity allowlist, finite coordinates, dimensions, entity count, and text limits.
-5. Return a typed failure or render only the validated model.
-6. Route selection to an educational explanation and lesson progression state.
-7. On reset or disposal, remove owned entities and release loaded resources using the selected SDK's documented lifecycle.
+1. The dashboard bounds the prompt to 500 characters and submits it to the offline planner.
+2. The current planner recognizes a small set of neural-network terms and returns one curated typed scene; unsupported topics receive a typed rejection.
+3. `SceneValidator` checks IDs, entity allowlists, finite coordinates, dimensions, entity count, and text limits.
+4. The presentation adapter maps the validated scene to `NeuralLesson`; the existing explorer renders those app-owned nodes and connections through PICO SpatialView.
+5. Neuron selection routes to an educational explanation and concept navigation; reset restores the initial selection and concept.
+6. Scene resources are retained for the explorer lifetime and released on composition disposal.
+
+This is a prompt-to-curated-scene prototype, not live or general-purpose AI generation. A remote provider, JSON decoder, and renderer for arbitrary validated scene types remain future work.
 
 The AI never returns Kotlin, scripts, shaders, class names, resource URIs, or arbitrary SDK calls. The renderer maps a small set of data types to app-authored creation routines.
 
@@ -41,7 +41,7 @@ The AI never returns Kotlin, scripts, shaders, class names, resource URIs, or ar
 
 The schema is an application contract, not an SDK contract. `domain/scene/SceneSpec.kt` defines typed Kotlin data models; `SceneValidator` rejects unsupported versions, malformed or duplicate IDs, unallowlisted entity/relationship kinds, invalid references, non-finite or out-of-range coordinates/scales, and oversized collections or text. Positions are expressed in meters; scale is dimensionless. Entity kinds map only to app-owned shapes, never SDK class names or resource paths.
 
-The current `CuratedOfflineScenePlanner` accepts a bounded prompt and maps a small set of neural-network terms to a deterministic starter scene. It is not a live AI provider and does not support arbitrary prompt generation. There is not yet a JSON decoder, prompt UI connection, or renderer adapter for `ValidatedScene`; the existing Neural Network Explorer still renders its curated `NeuralLesson` directly. These are remaining implementation steps, not completed capabilities.
+The current `CuratedOfflineScenePlanner` accepts a bounded prompt and maps a small set of neural-network terms to a deterministic starter scene. The dashboard is connected to this planner, and an adapter maps only validator-approved sphere/connection scenes into the existing Neural Explorer lesson model. It is not a live AI provider and does not support arbitrary prompt generation. There is no JSON decoder or generic renderer for every validated scene type.
 
 Keep validation bounds centralized and add boundary tests when verification work is authorized. External JSON must be size-bounded before decoding, decoded into these typed models, and validated before it reaches the renderer. Keep positional units explicit in the contract and convert only at the SDK adapter boundary.
 

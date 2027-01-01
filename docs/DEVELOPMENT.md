@@ -14,10 +14,10 @@ Do not manually reconstruct a template when PICO CLI or the official template is
 
 ## Current implementation snapshot (2026-12-31)
 
-- The source contains a SpatialUI dashboard and a code-owned introductory Neural Network Explorer. The neural lesson model has eight nodes across three layers and fifteen connections. Their runtime behavior has not been verified on a compatible PICO runtime.
-- The pure-Kotlin scene contract, validation boundary, and deterministic offline neural-scene planner are present under `app/src/main/java/com/holoforge/ai/domain/scene/`.
-- The offline planner is not connected to a prompt UI, JSON decoder, remote AI provider, or generic spatial renderer. Do not describe those integrations as implemented.
-- The latest reported successful build and three passing unit tests predate the scene-domain additions. Those additions have not been compiled or tested. Emulator startup and all spatial interactions remain unverified on this host.
+- The SpatialUI dashboard provides a bounded topic prompt and a deterministic offline neural-lesson flow. A supported prompt is planned, validated, adapted to `NeuralLesson`, and passed to the existing Neural Explorer; unsupported prompts show a rejection message.
+- The introductory lesson contains eight nodes across three layers and fifteen connections. The explorer has selection, explanations, concept navigation, reset, and dashboard navigation in source. Runtime behavior remains unverified on a compatible PICO runtime.
+- The pure-Kotlin scene contract, validator, and offline planner live under `app/src/main/java/com/holoforge/ai/domain/scene/`. There is no live AI provider, JSON decoder, or generic renderer. The dashboard labels this limitation in the UI.
+- Local verification completed on 2027-01-01 with Eclipse Temurin JDK 17.0.21.1+2 and the existing Gradle 8.13 cache: `testDebugUnitTest` passed all 8 tests and `assembleDebug` succeeded. The APK is `app/build/outputs/apk/debug/app-debug.apk` for `com.holoforge.ai`. Gradle emitted a non-fatal Android SDK XML version warning. Emulator startup and spatial interactions remain unverified; no emulator test was run in this pass.
 
 ## Repository conventions
 

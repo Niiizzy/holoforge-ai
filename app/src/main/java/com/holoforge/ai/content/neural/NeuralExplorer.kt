@@ -26,6 +26,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.pico.spatial.core.ecs.AccessibilityComponent
 import com.pico.spatial.core.ecs.CollisionComponent
 import com.pico.spatial.core.ecs.InteractableComponent
 import com.pico.spatial.core.ecs.ModelEntity
@@ -42,6 +43,7 @@ import com.pico.spatial.ui.design.ButtonDefaults
 import com.pico.spatial.ui.design.PicoTheme
 import com.pico.spatial.ui.design.Text
 import com.pico.spatial.ui.foundation.content.SpatialView
+import com.pico.spatial.ui.foundation.content.setAccessibilityActions
 import com.pico.spatial.ui.foundation.gesture.TargetEntity
 import com.pico.spatial.ui.foundation.gesture.detectSpatialTapGesture
 
@@ -60,9 +62,9 @@ private val Concepts = listOf(
 )
 
 @Composable
-fun NeuralExplorer(onBack: () -> Unit) {
-    val lesson = remember { NeuralLesson.introductory() }
+fun NeuralExplorer(onBack: () -> Unit, lesson: NeuralLesson) {
     val nodeMaterials = remember { mutableStateMapOf<String, UnlitMaterial>() }
+    val nodeEntities = remember { mutableStateMapOf<String, ModelEntity>() }
     // Owns scene resources (bead + neuron meshes/materials) so they stay alive for the
     // entities' lifetime and are released through one verified disposal path.
     val ownedResources = remember { mutableListOf<() -> Unit>() }
@@ -74,9 +76,12 @@ fun NeuralExplorer(onBack: () -> Unit) {
         onDispose {
             nodeMaterials.values.forEach { it.close() }
             ownedResources.forEach { it() }
+            nodeMaterials.clear()
+            nodeEntities.clear()
             ownedResources.clear()
         }
     }
+    val selectNode: (String) -> Unit = { nodeId -> selectedNode = nodeId }
 
     Column(
         modifier = Modifier.fillMaxSize().background(Canvas).padding(horizontal = 18.dp, vertical = 14.dp),
@@ -108,7 +113,7 @@ fun NeuralExplorer(onBack: () -> Unit) {
                             context = context,
                             targetedToEntity = TargetEntity.any { entity -> entity.getName().startsWith("neuron_") },
                         ) { tap ->
-                            tap.targetEntity?.getName()?.removePrefix("neuron_")?.let { selectedNode = it }
+                            tap.targetEntity?.getName()?.removePrefix("neuron_")?.let(selectNode)
                         }
                     },
                     initial = { content, _ ->
@@ -139,6 +144,12 @@ fun NeuralExplorer(onBack: () -> Unit) {
                             val neuron = ModelEntity(mesh, material).apply {
                                 setName("neuron_${node.id}")
                                 components[TransformComponent::class.java]?.setPosition(Vector3(node.x, node.y, 0f))
+                                components.set(
+                                    AccessibilityComponent(
+                                        label = node.label,
+                                        value = if (node.id == selectedNode) "Selected" else "Not selected",
+                                    ).apply { isAccessibilityElement = true }
+                                )
                                 components.set(InteractableComponent())
                                 components.set(
                                     CollisionComponent(
@@ -146,6 +157,13 @@ fun NeuralExplorer(onBack: () -> Unit) {
                                         physicsMaterial = PhysicsMaterialResource(),
                                     )
                                 )
+                            }
+                            nodeEntities[node.id] = neuron
+                            content.setAccessibilityActions(neuron, semanticId = "holoforge.neuron.${node.id}") {
+                                onClick(label = "Select neuron") {
+                                    selectNode(node.id)
+                                    true
+                                }
                             }
                             content.addEntity(neuron)
                         }
@@ -160,6 +178,8 @@ fun NeuralExplorer(onBack: () -> Unit) {
                             nodeMaterials[node.id]?.setBaseColor(
                                 if (node.id == selectedNode) Color4(0.98f, 0.78f, 0.25f, 1f) else base
                             )
+                            nodeEntities[node.id]?.components?.get<AccessibilityComponent>()?.value =
+                                if (node.id == selectedNode) "Selected" else "Not selected"
                         }
                     },
                 )

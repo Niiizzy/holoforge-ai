@@ -52,13 +52,13 @@ class CuratedOfflineScenePlanner : ScenePlanner {
         val outputs = listOf("Class A", "Class B")
         val entities = buildList {
             inputs.forEachIndexed { index, label ->
-                add(SceneEntitySpec("input_$index", "sphere", Position3(-0.55f, 0.3f - index * 0.3f, 0f), label = label))
+                add(SceneEntitySpec("input_$index", "sphere", Position3(-0.23f, 0.15f - index * 0.15f, 0f), label = label))
             }
             hidden.forEachIndexed { index, label ->
-                add(SceneEntitySpec("hidden_$index", "sphere", Position3(0f, 0.3f - index * 0.3f, 0f), label = label))
+                add(SceneEntitySpec("hidden_$index", "sphere", Position3(0f, 0.15f - index * 0.15f, 0f), label = label))
             }
             outputs.forEachIndexed { index, label ->
-                add(SceneEntitySpec("output_$index", "sphere", Position3(0.55f, 0.15f - index * 0.3f, 0f), label = label))
+                add(SceneEntitySpec("output_$index", "sphere", Position3(0.23f, 0.075f - index * 0.15f, 0f), label = label))
             }
         }
         val inputToHidden = inputs.indices.flatMap { inputIndex ->
@@ -102,8 +102,8 @@ class CuratedOfflineScenePlanner : ScenePlanner {
         )
     }
 
-    private companion object {
+    companion object {
         const val MAX_PROMPT_LENGTH = 500
-        val NEURAL_TOPIC_TERMS = setOf("neural", "network", "brain", "classification")
+        private val NEURAL_TOPIC_TERMS = setOf("neural", "network", "brain", "classification")
     }
 }

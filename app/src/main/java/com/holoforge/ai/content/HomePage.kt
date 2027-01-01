@@ -15,23 +15,27 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.holoforge.ai.content.neural.NeuralExplorer
 import com.holoforge.ai.content.neural.NeuralLesson
+import com.holoforge.ai.domain.scene.CuratedOfflineScenePlanner
+import com.holoforge.ai.domain.scene.PlanningRejection
+import com.holoforge.ai.domain.scene.ScenePlanningResult
 import com.pico.spatial.ui.design.Button
 import com.pico.spatial.ui.design.ButtonDefaults
-import com.pico.spatial.ui.design.PicoTheme
 import com.pico.spatial.ui.design.Text
+import com.pico.spatial.ui.design.TextField
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
 private val Navy = Color(0xFF07111F)
 private val Panel = Color(0xFF101F34)
@@ -48,14 +52,36 @@ private sealed interface Destination {
 @Composable
 fun HomePage() {
     var destination by remember { mutableStateOf<Destination>(Destination.Dashboard) }
+    var activeLesson by remember { mutableStateOf<NeuralLesson?>(null) }
     when (destination) {
-        Destination.Dashboard -> Dashboard(onLaunchNeuralNetwork = { destination = Destination.NeuralNetwork })
-        Destination.NeuralNetwork -> NeuralExplorer(onBack = { destination = Destination.Dashboard })
+        Destination.Dashboard -> Dashboard(
+            onLaunchNeuralNetwork = {
+                activeLesson = NeuralLesson.introductory()
+                destination = Destination.NeuralNetwork
+            },
+            onGeneratedLesson = { lesson ->
+                activeLesson = lesson
+                destination = Destination.NeuralNetwork
+            },
+        )
+        Destination.NeuralNetwork -> NeuralExplorer(
+            onBack = { destination = Destination.Dashboard },
+            lesson = activeLesson ?: NeuralLesson.introductory(),
+        )
     }
 }
 
 @Composable
-private fun Dashboard(onLaunchNeuralNetwork: () -> Unit) {
+private fun Dashboard(
+    onLaunchNeuralNetwork: () -> Unit,
+    onGeneratedLesson: (NeuralLesson) -> Unit,
+) {
+    var prompt by remember { mutableStateOf("") }
+    var planningMessage by remember { mutableStateOf<String?>(null) }
+    var isPlanning by remember { mutableStateOf(false) }
+    val planner = remember { CuratedOfflineScenePlanner() }
+    val coroutineScope = rememberCoroutineScope()
+
     Column(
         modifier = Modifier.fillMaxSize().background(Navy).verticalScroll(rememberScrollState()).padding(28.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
@@ -72,6 +98,68 @@ private fun Dashboard(onLaunchNeuralNetwork: () -> Unit) {
         Spacer(Modifier.height(4.dp))
         Text("Learn by stepping inside the idea.", color = Color.White, fontSize = 29.sp)
         Text("Choose a guided space to explore how complex systems work.", color = Muted, fontSize = 15.sp)
+        Text("DESCRIBE A LEARNING TOPIC", color = Cyan, fontSize = 12.sp)
+        TextField(
+            value = prompt,
+            onValueChange = { updated ->
+                prompt = updated.take(CuratedOfflineScenePlanner.MAX_PROMPT_LENGTH)
+                planningMessage = null
+            },
+            placeholder = { Text("Try: explain how a neural network makes a prediction") },
+            supportingText = {
+                Text(
+                    "Offline prototype: neural-network prompts use a curated lesson; live AI is not connected.",
+                    color = Muted,
+                    fontSize = 11.sp,
+                )
+            },
+            enabled = !isPlanning,
+            singleLine = false,
+            maxLines = 3,
+        )
+        Button(
+            onClick = {
+                val submittedPrompt = prompt
+                isPlanning = true
+                planningMessage = null
+                coroutineScope.launch {
+                    try {
+                        when (val result = planner.plan(submittedPrompt)) {
+                            is ScenePlanningResult.Ready -> {
+                                val lesson = NeuralLesson.fromValidatedScene(result.scene)
+                                if (lesson == null) {
+                                    planningMessage = "This starter scene could not be opened. Please try again."
+                                } else {
+                                    onGeneratedLesson(lesson)
+                                }
+                            }
+                            is ScenePlanningResult.Rejected -> {
+                                planningMessage = when (result.reason) {
+                                    PlanningRejection.EMPTY_PROMPT -> "Enter a topic to plan a lesson."
+                                    PlanningRejection.PROMPT_TOO_LONG -> "Keep the prompt under 500 characters."
+                                    PlanningRejection.UNSUPPORTED_TOPIC ->
+                                        "The offline starter currently supports neural-network topics."
+                                    PlanningRejection.INVALID_CURATED_SCENE ->
+                                        "The lesson plan did not pass scene validation."
+                                }
+                            }
+                        }
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        planningMessage = "The lesson could not be planned. Please try again."
+                    } finally {
+                        isPlanning = false
+                    }
+                }
+            },
+            enabled = prompt.isNotBlank() && !isPlanning,
+            size = ButtonDefaults.Regular,
+            colors = ButtonDefaults.buttonColors(containerColor = Blue, contentColor = Color.White),
+        ) {
+            Text(if (isPlanning) "Planning lesson…" else "Generate offline lesson")
+        }
+        planningMessage?.let { Text(it, color = Muted, fontSize = 12.sp) }
         Text("YOUR LEARNING SPACES", color = Cyan, fontSize = 12.sp)
 
         TopicCard(

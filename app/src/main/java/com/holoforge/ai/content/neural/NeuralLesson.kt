@@ -1,5 +1,9 @@
 package com.holoforge.ai.content.neural
 
+import com.holoforge.ai.domain.scene.SceneEntityKind
+import com.holoforge.ai.domain.scene.SceneRelationshipKind
+import com.holoforge.ai.domain.scene.ValidatedScene
+
 data class NeuralNode(
     val id: String,
     val label: String,
@@ -22,6 +26,43 @@ data class NeuralLesson(val nodes: List<NeuralNode>, val connections: List<Neura
     } ?: "Select a neuron to inspect how information moves through this network."
 
     companion object {
+        /** Converts only a validator-approved directed network scene into lesson presentation data. */
+        fun fromValidatedScene(scene: ValidatedScene): NeuralLesson? {
+            val spec = scene.spec
+            if (spec.entities.isEmpty() || spec.entities.any { SceneEntityKind.fromWireValue(it.kind) != SceneEntityKind.SPHERE }) {
+                return null
+            }
+            if (spec.relationships.any { SceneRelationshipKind.fromWireValue(it.kind) != SceneRelationshipKind.CONNECTION }) {
+                return null
+            }
+
+            val entityIds = spec.entities.map { it.id }
+            val connections = spec.relationships.map { NeuralConnection(it.fromEntityId, it.toEntityId) }
+            if (connections.distinct().size != connections.size) return null
+
+            val idsWithIncomingConnections = connections.mapTo(mutableSetOf()) { it.to }
+            val idsWithOutgoingConnections = connections.mapTo(mutableSetOf()) { it.from }
+            val inputIds = entityIds.filterNot { it in idsWithIncomingConnections }.toSet()
+            val outputIds = entityIds.filterNot { it in idsWithOutgoingConnections }.toSet()
+            if (inputIds.intersect(outputIds).isNotEmpty()) return null
+
+            val nodes = spec.entities.map { entity ->
+                val layer = when (entity.id) {
+                    in inputIds -> Layer.INPUT
+                    in outputIds -> Layer.OUTPUT
+                    else -> Layer.HIDDEN
+                }
+                NeuralNode(
+                    id = entity.id,
+                    label = entity.label ?: entity.id,
+                    layer = layer,
+                    x = entity.positionMeters.x,
+                    y = entity.positionMeters.y,
+                )
+            }
+            return NeuralLesson(nodes = nodes, connections = connections)
+        }
+
         fun introductory(): NeuralLesson {
             val inputs = listOf("Feature A", "Feature B", "Feature C")
             val hidden = listOf("Pattern 1", "Pattern 2", "Pattern 3")
